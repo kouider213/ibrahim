@@ -1,3 +1,11 @@
+## 02/01/2027 — Suivi des réservations, étude de chaque jour (serveur seulement)
+- **Demande faite sur le site** (`resa-suivi.ts`, `siteAck`) : le client qui écrit juste après reçoit un accusé de réception avec sa voiture, ses dates, son total et son lien de suivi, en 4 langues (avant : « nos prix vont de… »).
+- **Suivi étape par étape** : acompte, acompte reçu, J-7, veille, lendemain, veille du retour. Un message prêt, proposé avec les relances du matin, jamais envoyé sans son oui. Chaque étape n'est proposée qu'une fois.
+- **Demande oubliée** (`resa-attente`) : rappel à 2 h, 1 jour et 3 jours avec Accepter / Refuser ; signale un client à qui on a déjà parlé d'acompte alors que le site dit « en attente ».
+- **Outil `suivi_resa`** : « où en sont mes réservations ? ». Dates en toutes lettres partout.
+- **Étude de chaque jour** (`etude-jour.ts`) : vues, réactions, public, demandes site / WhatsApp / TikTok, comptés par le code. Ajoutée au bilan de 21 h, transmise à l'équipe TikTok. Un jour n'est « le meilleur » que si l'écart dépasse le hasard ; le « jour mort » est retiré.
+- **Tests** : `resa-suivi`.
+
 ## 01/01/2027 (6) — FORME : « Mes outils », onglet Peau, plus d'écran noir (app v486 puis v487)
 - **Écran noir de Progrès** : l'onglet Records plantait et la page rouvrait toujours le dernier onglet. Corrigé ; chaque bloc a un garde-fou (`Guard.tsx`), une panne est signalée au serveur (`/api/forme/client-error`) et vue par l'auto-contrôle. `simulator/scripts/check-tdz.mjs` cherche ce type d'erreur.
 - **Peau** : onglet à part dans Progrès (avant : au milieu de Sèche). Sèche en 2 vues : Ma journée, Mon corps.

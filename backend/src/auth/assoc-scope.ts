@@ -68,7 +68,7 @@ const TOOL_SECTION: Record<SectionId, string[]> = {
   demandes: [], locations: [], partenaires: [], immobilier: [], vente: [],   // filtrés ligne par ligne
   parc: ['apply_dynamic_pricing', 'suggest_smart_pricing', 'flash_offer', 'plan_b', 'dispo_confirmee', 'hors_dispo'],
   clients: ['memoire_client', 'get_client_profile', 'check_client', 'get_client_history', 'get_client_document', 'store_document', 'add_client_note', 'rate_client', 'set_arrival_pattern', 'anti_arnaque'],
-  whatsapp: ['whatsapp_web', 'send_whatsapp_to_client', 'relances', 'chances_clients'],
+  whatsapp: ['whatsapp_web', 'send_whatsapp_to_client', 'relances', 'suivi_resa', 'chances_clients'],
   mails: ['list_emails', 'read_email', 'read_email_thread', 'read_email_attachment', 'draft_email', 'send_email', 'manage_emails'],
   agenda: ['list_agenda_events', 'create_agenda_event', 'update_agenda_event', 'delete_agenda_event'],
   taches: [], journal: [],

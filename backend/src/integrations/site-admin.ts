@@ -6,6 +6,7 @@
  */
 import { supabase } from './supabase.js';
 import { kvGet, kvSet } from './app-store.js';
+import { longDay } from './resa-suivi.js';
 
 const SITE = 'https://fikconciergerie.com';
 type R = Record<string, unknown>;
@@ -45,7 +46,7 @@ async function toArabic(texts: string[]): Promise<string[]> {
 }
 
 interface Bk { id: string; client_name: string; client_phone: string | null; start_date: string; end_date: string; nb_days: number | null; final_price: number | null; status: string; notes: string | null; currency: string | null; cars: { name: string } | null }
-const fmtBk = (b: Bk) => `• ${b.client_name} — ${b.cars?.name ?? '?'} — ${b.start_date} → ${b.end_date}${b.final_price ? ` — ${b.final_price} ${b.currency === 'DZD' ? 'DA' : '€'} au total` : ''} [${b.status}]`;
+const fmtBk = (b: Bk) => `• ${b.client_name} — ${b.cars?.name ?? '?'} — du ${longDay(b.start_date)} au ${longDay(b.end_date)}${b.final_price ? ` — ${b.final_price} ${b.currency === 'DZD' ? 'DA' : '€'} au total` : ''} [${b.status}]`;
 
 async function findBooking(input: R, statuses: string[]): Promise<Bk | string> {
   const id = String(input['id'] ?? '').trim();
@@ -105,8 +106,9 @@ export async function siteAdminTool(input: R, sessionId?: string): Promise<strin
     const cal = await siteApi<{ success?: boolean; error?: string }>('/api/calendar-event', {
       clientName: b.client_name, clientPhone: b.client_phone ?? '', carName: b.cars?.name ?? '—', startDate: b.start_date, endDate: b.end_date, nbDays: days, finalPrice: total, notes: b.notes ?? '',
     }).catch(() => ({ ok: false, status: 0, data: {} as { success?: boolean; error?: string } }));
+    void import('./resa-suivi.js').then(m => m.markStep(b.id, 'conf')).catch(() => {});   // le suivi (acompte, arrivée…) démarre ici
     void import('./night-guard.js').then(m => m.clearClientWaiting(b.client_name)).catch(() => {});
-    return `✅ Demande de ${b.client_name} ACCEPTÉE sur le site (${b.cars?.name ?? '?'}, ${b.start_date} → ${b.end_date}, ${total} € au total, soit ${Math.round(total / days * 100) / 100} €/jour). ${mailLine(r.data.emailed)} Agenda : ${cal.ok && cal.data.success ? 'événement créé ✅' : `⚠️ pas créé (${cal.data.error ?? 'erreur'})`}. ${r.data.wa ? `\n💬 WhatsApp de confirmation prêt, avec son lien agenda et son bon PDF (appuie, puis Envoyer) : ${r.data.wa}` : 'Pense au message WhatsApp de confirmation (whatsapp_web).'}`;
+    return `✅ Demande de ${b.client_name} ACCEPTÉE sur le site (${b.cars?.name ?? '?'}, du ${longDay(b.start_date)} au ${longDay(b.end_date)}, ${total} ${b.currency === 'DZD' ? 'DA' : '€'} au total, soit ${Math.round(total / days * 100) / 100} ${b.currency === 'DZD' ? 'DA' : '€'}/jour). ${mailLine(r.data.emailed)} Agenda : ${cal.ok && cal.data.success ? 'événement créé ✅' : `⚠️ pas créé (${cal.data.error ?? 'erreur'})`}. ${r.data.wa ? `\n💬 WhatsApp de confirmation prêt, avec son lien agenda et son bon PDF (appuie, puis Envoyer) : ${r.data.wa}` : 'Pense au message WhatsApp de confirmation (whatsapp_web).'}`;
   }
 
   // ── Corbeille, retour en arrière, état du site (29/12) : même mémoire que la page « Corbeille & historique » de l'admin ──

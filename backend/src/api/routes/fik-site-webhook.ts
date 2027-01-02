@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { env } from '../../config/env.js';
 import { emitProactive } from '../../notifications/mobile-push.js';
 import { autoCall } from '../../notifications/auto-call.js';
+import { longDay } from '../../integrations/resa-suivi.js';
 import { clientRisk } from '../../notifications/client-care.js';
 
 const router = Router();
@@ -28,7 +29,7 @@ router.post('/notify', async (req, res) => {
         ``,
         `👤 ${data['client_name']} | 📞 ${data['client_phone']} | 🎂 ${data['client_age']} ans`,
         `🚙 ${data['car_name']}`,
-        `📅 ${data['start_date']} → ${data['end_date']}`,
+        `📅 du ${longDay(String(data['start_date']))} au ${longDay(String(data['end_date']))}`,
         `💶 Total: ${data['total']}€`,
         data['notes'] ? `📝 ${data['notes']}` : null,
         ``,
@@ -39,10 +40,10 @@ router.post('/notify', async (req, res) => {
       // 13/11 : le site envoie déjà la notif Telegram (boutons Accepter/Refuser) → ici seulement ce que Dzaryx ajoute
       if (risk?.text) emitProactive(`${msg}\n\n${risk.text}`, 'alert', risk.text, 'kouider');
       void autoCall(`site-booking:${data['client_name']}:${data['start_date']}:${data['car_name']}`,
-        `Nouvelle réservation sur le site : ${data['client_name']}, ${data['car_name']}, du ${data['start_date']} au ${data['end_date']}, ${data['total']} euros.${risk?.spoken ? ` ${risk.spoken}` : ''} Tu l'acceptes ?`);
+        `Nouvelle réservation sur le site : ${data['client_name']}, ${data['car_name']}, du ${longDay(String(data['start_date']))} au ${longDay(String(data['end_date']))}, ${data['total']} euros.${risk?.spoken ? ` ${risk.spoken}` : ''} Tu l'acceptes ?`);
     } else if (type === 'immo_booking') {
       // 27/12 : demande de logement. Le site a déjà envoyé le Telegram à boutons ; s'il n'a pas pu, Dzaryx prévient lui-même.
-      const msg = `🏠 Demande de logement : ${data['title']}\n👤 ${data['client_name']}\n📅 ${data['start_date']} → ${data['end_date']}`;
+      const msg = `🏠 Demande de logement : ${data['title']}\n👤 ${data['client_name']}\n📅 du ${longDay(String(data['start_date']))} au ${longDay(String(data['end_date']))}`;
       if (data['notified']) emitProactive(msg, 'info', msg, 'kouider');
       else await (await import('../../notifications/tg-outbox.js')).queueTelegramMessage(`${msg}\n\nDis « accepte la demande de ${data['client_name']} pour ce logement » ou « refuse ».`, undefined, 'kouider', undefined, true);
     } else if (type === 'new_review') {

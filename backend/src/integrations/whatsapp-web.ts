@@ -1,4 +1,5 @@
 import { trou, trouMsg } from './trou.js';
+import { siteAck } from './resa-suivi.js';
 import { UNDERSTAND } from './client-brief.js';
 import { ageNote, anyDeposit, applyRules, minAgeAny, minAgeFor, ruleText } from './rental-rules.js';
 import { createHash } from 'crypto';
@@ -314,6 +315,9 @@ export function firstAuto(i: AutoIn): { declined: boolean; complete: boolean; op
     || !(missedCall || isBookingRequest(clientText) || age !== null || looksLikeDemande(clientText) || hasBooking(clientText) || wantsCall(clientText) || /\b(?:a|the|your|any) cars?\b/i.test(clientText) || justHello(clientText) || asksServices(clientText))
     || OUR_SITE_WORK.test(clientText) || PARTNER_RE.test(clientText) || notRental(clientText) || asksPrivate(clientText) || isGrief(clientText) || isPraise(clientText)) return null;
   const ready = readyLang(clientText);
+  // 02/01/2027 : il vient de réserver sur le site → accusé de réception avec sa voiture et ses dates (avant : « nos prix vont de 25 € à 55 € »)
+  const site = (age === null || age >= minAgeAny()) ? siteAck(clientText) : null;
+  if (site) return { declined: false, complete: true, open: [], make: async () => site };
   if (hasBooking(clientText)) return { declined: false, complete: false, open: [], make: async () => {
     const q = QA.answerQuestions(clientText, CL.detectClientLang(clientText)), i2 = q.topics.indexOf('annulation');
     return CL.toNative(HS.matchHello([helloOf(ready), fileText(ready, clientText), wantsCancel(clientText) && i2 >= 0 && /acompte|avance|rembours|deposit|advance|refund|anticipo|reembols/i.test(clientText) ? q.lines[i2] : ''].filter(Boolean).join('\n'), clientText), clientText);
@@ -621,7 +625,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
       await kvSet(`wa:handled:${name.toLowerCase()}`, String(Date.now()), 86_400);
       void import('./foresight.js').then(f => f.logWa(name, 'out', first)).catch(() => {});
       const t = `📲 WhatsApp — ${name} (nouveau client)\n« ${missedCall && !fromClient.length ? 'appel manqué' : preview.slice(0, 400)} »\n\n`
-        + (declined ? `🚫 ${age} ans < ${minAgeAny()} : j'ai refusé gentiment, tout seul :\n${first}` : complete ? `✅ Dates + âge (${age} ans) dès le 1er message. J'ai répondu seul qu'on vérifie :\n${first}\n\n${ageNote(age) ? `${ageNote(age)}\n` : ''}👉 À toi : vérifie la dispo pour ses dates et dis-moi quoi lui répondre (« lis WhatsApp ${name} »).` : `✅ 1er message envoyé seul :\n${first}`) + (declined ? '' : todoNote(clientText));
+        + (declined ? `🚫 ${age} ans < ${minAgeAny()} : j'ai refusé gentiment, tout seul :\n${first}` : complete ? `✅ ${age ? `Dates + âge (${age} ans)` : 'Demande du site'} dès le 1er message. J'ai répondu seul qu'on vérifie :\n${first}\n\n${ageNote(age) ? `${ageNote(age)}\n` : ''}👉 À toi : vérifie la dispo pour ses dates et dis-moi quoi lui répondre (« lis WhatsApp ${name} »).` : `✅ 1er message envoyé seul :\n${first}`) + (declined ? '' : todoNote(clientText));
       await tell(t, undefined, 'kouider', undefined, true).catch(() => {});
       proactive(`WhatsApp — ${name} : 1er message envoyé`, 'info', t);
       // Il reste une question à laquelle le code ne sait pas répondre → on continue : le cerveau propose la suite à Kouider

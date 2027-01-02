@@ -159,6 +159,7 @@ export function trafficBriefLine(t: DayTraffic): string {
 export async function jobSiteTraffic(): Promise<void> {
   const { gscSection } = await import('./search-console.js');
   const text = formatTraffic(await dayTraffic(0), "aujourd'hui") + await gscSection().catch(() => '');
-  await queueTelegramMessage(text, undefined, 'kouider', undefined, true);   // le bilan de 21h part à 21h, pas dans le point
+  const etude = await import('../marketing/etude-jour.js').then(m => m.etudeText(false)).catch(e => { console.warn('[etude]', e); return ''; });   // 02/01/2027 : l'étude d'hier, dans le même message
+  await queueTelegramMessage(etude ? `${text}\n\n${etude}` : text, undefined, 'kouider', undefined, true);   // le bilan de 21h part à 21h, pas dans le point
   emitProactive(text, 'info', undefined, 'kouider', undefined, true);
 }

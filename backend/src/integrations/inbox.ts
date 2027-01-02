@@ -135,8 +135,8 @@ export async function inboxList(): Promise<{ items: InboxItem[]; stats: DayStats
       if ((st.snooze[id] ?? 0) > now || st.done[id]) continue;
       items.push({ id, kind: 'rel', sub: r.kind, channel: r.kind === 'tt' ? 'tiktok' : 'whatsapp', name: r.label, chat: r.chat, phone: r.kind === 'tt' ? null : r.chat,
         text: r.why, draft: r.draft, why: r.why, at: new Date().toISOString(), flags: r.ask ? [{ icon: '🌍', label: 'Numéro sans indicatif', tone: 'warn' }] : [],
-        lang: langOf(r.draft), prio: { prolong: 45, panier: 40, wa: 35, tt: 30 }[r.kind], ask: r.ask,
-        meta: { prolong: '📅 Prolongation', panier: '🛒 Panier du site', wa: '💬 WhatsApp silencieux', tt: '🎵 TikTok' }[r.kind],
+        lang: langOf(r.draft), prio: { resa: 48, prolong: 45, panier: 40, wa: 35, tt: 30 }[r.kind], ask: r.ask,
+        meta: { resa: '📋 Suivi de réservation', prolong: '📅 Prolongation', panier: '🛒 Panier du site', wa: '💬 WhatsApp silencieux', tt: '🎵 TikTok' }[r.kind],
         actions: ['send', 'rewrite', 'translate', 'snooze', 'ignore', 'note', ...(r.kind !== 'tt' ? ['voice'] : [])] });
     }
   });

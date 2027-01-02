@@ -449,6 +449,11 @@ const JOBS = [
     tz:    'Europe/Brussels',
   },
   {
+    name:  'resa-attente',
+    cron:  '20 9-20 * * *',          // 02/01/2027 : demande du site sans réponse depuis 2 h, 1 jour, 3 jours → boutons accepter / refuser
+    tz:    'Africa/Algiers',
+  },
+  {
     name:  'relance-clients',
     cron:  '45 9 * * 0-3,5,6',       // 21/11 : relances (WhatsApp silencieux, paniers du site, prolongations) une par une, avant le travail
     tz:    'Europe/Brussels',
@@ -1019,6 +1024,7 @@ const handlers: Record<string, (job: Job) => Promise<void>> = {
   'self-portrait':            async () => { console.log(`[portrait] ${await (await import('../integrations/self-portrait.js')).jobPortrait()}`); },
   'client-promises':          async () => { console.log(`[cmem] ${await (await import('../integrations/client-memory.js')).jobClientPromises()}`); },
   'client-memory':            async () => { console.log(`[cmem] ${await (await import('../integrations/client-memory.js')).jobClientMemory()}`); },
+  'resa-attente':             async () => { console.log(`[resa] ${await (await import('../integrations/resa-suivi.js')).jobResaAttente()}`); },
   'relance-clients':          async () => { console.log(`[relance] ${await (await import('../integrations/relance-clients.js')).jobRelanceClients()}`); },
   'relance-clients-jeudi':    async () => { console.log(`[relance] ${await (await import('../integrations/relance-clients.js')).jobRelanceClients()}`); },
   'lead-cold':                async () => { console.log(`[lead-cold] ${await (await import('../integrations/lead-cold.js')).jobLeadCold()}`); },

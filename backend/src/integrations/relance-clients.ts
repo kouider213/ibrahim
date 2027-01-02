@@ -20,7 +20,7 @@ import { cloudEmit, isCloudPcOnline } from '../actions/handlers/cloudpc-relay.js
 import { localNow } from './morning-routine.js';
 import { emitProactive } from '../notifications/mobile-push.js';
 
-export interface Relance { key: string; kind: 'wa' | 'panier' | 'prolong' | 'tt'; chat: string; label: string; why: string; draft: string; ask?: boolean }
+export interface Relance { key: string; kind: 'wa' | 'panier' | 'prolong' | 'tt' | 'resa'; chat: string; label: string; why: string; draft: string; ask?: boolean }
 interface Queue { at: number; items: Relance[]; total: number; done: number }
 
 const QUEUE = 'relance:queue';
@@ -290,7 +290,7 @@ async function ttWinback(today: string): Promise<Relance[]> {
 }
 
 // ── File de propositions ────────────────────────────────────────────────────
-const ICON: Record<Relance['kind'], string> = { wa: '💬', panier: '🛒', prolong: '📅', tt: '🎵' };
+const ICON: Record<Relance['kind'], string> = { wa: '💬', panier: '🛒', prolong: '📅', tt: '🎵', resa: '📋' };
 function card(p: Relance, i: number, n: number): string {
   return `🔁 Relance ${i}/${n} ${ICON[p.kind]} ${p.label}\n${p.why}\n\n✍️ « ${p.draft} »\n\n`
     + (p.ask ? `⚠️ Numéro sans indicatif (${p.chat}) : je ne sais pas si c'est la France ou l'Algérie. Dis « envoie-le au +33… » ou « au +213… ».`
@@ -303,6 +303,7 @@ async function present(q: Queue): Promise<string> {
     q.done++;
     await kvSet(DONE(p.key), String(Date.now()), 21 * 86_400).catch(() => {});
     await kvPut(QUEUE, q);
+    await noteResa(p.key);
     if (p.kind === 'tt') await kvSet(TT_ANY(p.chat), String(Date.now()), 21 * 86_400).catch(() => {});
     if (p.kind === 'tt') { await import('./tiktok-web.js').then(m => m.setTtPending(p.chat, p.draft, [], true)); return card(p, q.done, q.total); }
     const wa = await import('./whatsapp-web.js');
@@ -327,6 +328,8 @@ export async function jobRelanceClients(force = false): Promise<string> {
   const found: Relance[] = [];
   const safe = async (name: string, f: () => Promise<Relance[]>) => { try { found.push(...await f()); } catch (e) { console.warn(`[relance] ${name}:`, e instanceof Error ? e.message : e); } };
   await safe('prolongations', () => prolongations(today));
+  // 02/01/2027 : suivi des réservations (acompte, arrivée, nouvelles, retour) ; pas « retour demain » en plus d'une prolongation au même client
+  await safe('réservations', async () => (await (await import('./resa-suivi.js')).resaSuivis(today)).filter(r => !found.some(f => f.kind === 'prolong' && f.chat === r.chat)));
   await safe('paniers', () => paniers(today));
   await safe('whatsapp', () => waSilent(today));
   await safe('tiktok', () => ttSilent(today));
@@ -334,18 +337,23 @@ export async function jobRelanceClients(force = false): Promise<string> {
   const fresh: Relance[] = [];
   for (const r of found) if (force || !(await kvGet(DONE(r.key)).catch(() => null))) fresh.push(r);
   // Prolongations d'abord (client déjà là = argent sûr), puis paniers du site, puis WhatsApp ; numéros sans pays à la fin
-  const order = { prolong: 0, panier: 1, wa: 2, tt: 3 } as const;
+  const order = { resa: 0, prolong: 1, panier: 2, wa: 3, tt: 4 } as const;
   fresh.sort((a, b) => Number(!!a.ask) - Number(!!b.ask) || order[a.kind] - order[b.kind]);
   if (!fresh.length) return 'aucune relance';
   const q: Queue = { at: Date.now(), items: [...fresh], total: fresh.length, done: 0 };   // copie : present() vide q.items (le titre disait 4 au lieu de 5)
   const firstCard = await present(q);
-  const head = `🔁 ${fresh.length} client${fresh.length > 1 ? 's' : ''} à relancer ce matin (${[['prolong', 'prolongation'], ['panier', 'panier du site'], ['wa', 'WhatsApp silencieux'], ['tt', 'TikTok']]
+  const head = `🔁 ${fresh.length} client${fresh.length > 1 ? 's' : ''} à relancer ce matin (${[['resa', 'suivi de réservation'], ['prolong', 'prolongation'], ['panier', 'panier du site'], ['wa', 'WhatsApp silencieux'], ['tt', 'TikTok']]
     .map(([k, l]) => [fresh.filter(f => f.kind === k).length, l] as const).filter(([n]) => n).map(([n, l]) => `${n} ${l}`).join(', ')}). Je te les montre un par un.\n\n`;
   await tg(head + firstCard);
   emitProactive('🔁 Relances clients', 'reminder', `${fresh.length} client(s) à relancer — réponds sur Telegram`, 'kouider', 'bookings');
   return `${fresh.length} relance(s) proposée(s)`;
 }
 
+/** Étape de réservation montrée ou traitée : elle n'est plus jamais reproposée. */
+async function noteResa(key: string): Promise<void> {
+  const m = /^resa:(.+):(\w+)$/.exec(key);
+  if (m) await import('./resa-suivi.js').then(x => x.markStep(m[1]!, m[2] as 'j7')).catch(() => {});
+}
 /** 27/11 boîte de réception : les relances encore en file, AVEC leur brouillon (boutons dans l'app). */
 export async function relanceItems(): Promise<Relance[]> {
   const q = await kvJson<Queue | null>(QUEUE, null);
@@ -354,6 +362,7 @@ export async function relanceItems(): Promise<Relance[]> {
 }
 /** Relance traitée dans l'app (envoyée / passée) : retirée de la file, plus jamais reproposée ces 21 jours. */
 export async function dropRelance(key: string): Promise<void> {
+  await noteResa(key);
   await kvSet(DONE(key), String(Date.now()), 21 * 86_400).catch(() => {});
   const q = await kvJson<Queue | null>(QUEUE, null);
   if (!q) return;

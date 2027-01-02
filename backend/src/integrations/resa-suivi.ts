@@ -1,0 +1,202 @@
+/**
+ * SUIVI DES RÉSERVATIONS (02/01/2027, Kouider : « quand un client veut faire une réservation, le suivi, les confirmations, tout beaucoup plus pro »).
+ * Constat du jour : une demande du site (Berlingo, 10 jours) a reçu « le véhicule est bien disponible, acompte à verser »
+ * alors qu'elle restait « en attente » sur le site ; et rien ne suivait ensuite l'acompte, l'arrivée ni le retour.
+ *  1. siteAck : le client qui écrit juste après sa demande sur le site reçoit un accusé de réception avec SA voiture et SES dates.
+ *  2. nextStep / stepText : le bon message au bon moment (acompte, acompte reçu, J-7, veille, lendemain, retour). Proposé, jamais envoyé sans son « oui ».
+ *  3. jobResaAttente : une demande sans réponse est rappelée à Kouider (2 h, 1 jour, 3 jours), avec les boutons.
+ */
+import { supabase } from './supabase.js';
+import { kvSet } from './app-store.js';
+import { kvJson } from './ai-util.js';
+import { condFor, loadRules } from './rental-rules.js';
+import { msgLang, type MsgLang } from './client-messages.js';
+
+export interface Resa {
+  id: string; car_id: string | null; client_name: string | null; client_phone: string | null; client_lang?: string | null; start_date: string; end_date: string; status: string;
+  final_price: number | null; paid_amount: number | null; payment_status?: string | null; client_price_per_day: number | null; currency?: string | null; notes: string | null; created_at: string; cars?: { name?: string } | null;
+}
+export type Step = 'acompte_ok' | 'acompte1' | 'acompte2' | 'j7' | 'j1' | 'plus1' | 'retour';
+export type Seen = Partial<Record<Step | 'conf' | 'att1' | 'att2' | 'att3', number>>;
+const START = '2027-01-02';
+const H = 3_600_000, KEY = (id: string) => `resa:suivi:${id}`, KEEP = 400 * 86_400;
+const day = (d: string) => String(d).slice(0, 10);
+const gap = (a: string, b: string) => Math.round((Date.parse(day(a)) - Date.parse(day(b))) / 86_400_000);
+const LOC: Record<MsgLang, string> = { fr: 'fr-FR', en: 'en-GB', es: 'es-ES', ar: 'ar-DZ-u-nu-latn' };
+export const longDay = (d: string, l: MsgLang = 'fr'): string => new Date(`${day(d)}T12:00:00Z`).toLocaleDateString(LOC[l], { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).replace(/ 1 (?=\p{L})/u, l === 'fr' ? ' 1er ' : ' 1 ');
+/** Nom complet : sur le formulaire, certains écrivent le nom de famille d'abord (« Bonjour Dupont » ferait sec). */
+const fullName = (n: string | null): string => (n ?? '').trim().replace(/\s+/g, ' ').split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+
+// ── 1. Accusé de réception d'une demande faite sur le site ──────────────────
+const LABEL = (w: string) => new RegExp(`^[*\\s]*(?:${w})\\s*:?\\*?\\s*:?\\s*(.+)$`, 'm');
+const SITE_MSG = /demande de r[ée]servation sur votre site|booking request on your website|solicitud de reserva en su sitio|طلب حجز عبر موقعكم/i;
+export function siteRequest(text: string): { lang: MsgLang; car: string; from: string; to: string; total: string; flight: string; link: string; note: string; name: string } | null {
+  if (!SITE_MSG.test(text)) return null;
+  const g = (w: string) => LABEL(w).exec(text)?.[1]?.replace(/\*/g, '').trim() ?? '';
+  const car = g('Véhicule|Vehicle|Vehículo|السيارة'), from = g('Départ|Pick-up|Recogida|الانطلاق'), to = g('Retour|Return|Devolución|العودة');
+  if (!car || !from || !to) return null;
+  return { lang: /booking request/i.test(text) ? 'en' : /solicitud/i.test(text) ? 'es' : /طلب حجز/.test(text) ? 'ar' : 'fr', car, from, to,
+    total: g('Total estimé|Estimated total|Total estimado|المجموع التقديري').replace(/\s*\([^)]*\)\s*$/, ''), name: fullName(g('Nom|Name|Nombre|الاسم')),
+    flight: /(?:\bvol|flight|vuelo|رحلة)\s+([A-Z]{1,2}\d?\s?\d{2,4})\b/i.exec(text)?.[1]?.toUpperCase() ?? '',
+    link: /https:\/\/fikconciergerie\.com\/suivi\/[0-9a-f-]{36}(?:\?lang=\w\w)?/.exec(text)?.[0] ?? '', note: g('Remarque|Note|Nota|ملاحظة') };
+}
+export function siteAck(text: string): string | null {
+  const r = siteRequest(text); if (!r) return null;
+  const T: Record<MsgLang, [hi: string, ok: string, period: string, total: string, flight: string, next: string, link: string]> = {
+    fr: [`Bonjour${r.name ? ` ${r.name}` : ''}, ici FIK Conciergerie 👋`, 'Votre demande est bien enregistrée :', `Du ${r.from} au ${r.to}`, 'Total estimé', 'c\'est noté', 'On vérifie le véhicule pour vos dates et on vous répond ici. Rien à payer avant notre confirmation.', 'Votre suivi'],
+    en: [`Hello${r.name ? ` ${r.name}` : ''}, this is FIK Conciergerie 👋`, 'Your request has been registered:', `From ${r.from} to ${r.to}`, 'Estimated total', 'noted', 'We are checking the vehicle for your dates and will reply to you here. Nothing to pay before our confirmation.', 'Track your request'],
+    es: [`Hola${r.name ? ` ${r.name}` : ''}, somos FIK Conciergerie 👋`, 'Su solicitud está registrada:', `Del ${r.from} al ${r.to}`, 'Total estimado', 'anotado', 'Comprobamos el vehículo para sus fechas y le respondemos aquí. No hay nada que pagar antes de nuestra confirmación.', 'Su seguimiento'],
+    ar: [`السلام عليكم${r.name ? ` ${r.name}` : ''}، معك FIK Conciergerie 👋`, 'تم تسجيل طلبك:', `من ${r.from} إلى ${r.to}`, 'المجموع التقديري', 'تم التسجيل', 'نتحقق من السيارة في تواريخك ونرد عليك هنا. لا تدفع أي شيء قبل تأكيدنا.', 'متابعة طلبك'],
+  };
+  const t = T[r.lang], vol = { fr: 'Vol', en: 'Flight', es: 'Vuelo', ar: 'رحلة' }[r.lang];
+  return [t[0], t[1], `🚗 ${r.car}`, `📅 ${t[2]}`, r.total ? `💰 ${t[3]} : ${r.total}` : '', r.flight ? `✈️ ${vol} ${r.flight} : ${t[4]}` : '', '', t[5], r.link ? `\n${t[6]} : ${r.link}` : ''].filter((x, i) => x || i === 6).join('\n');
+}
+
+// ── 2. Les étapes d'une réservation acceptée ────────────────────────────────
+const paidOf = (b: Resa) => /^paid$/i.test(b.payment_status ?? '') ? Math.max(b.paid_amount ?? 0, b.final_price ?? 0) : b.paid_amount ?? 0;
+export function nextStep(b: Resa, seen: Seen, today: string, now: number, advance: number): Step | null {
+  if (!/^(confirmed|accepted|active)$/i.test(b.status)) return null;
+  const d = gap(b.start_date, today), back = gap(b.end_date, today);
+  if (d > 0) {
+    if (d === 1) return seen.j1 ? null : 'j1';
+    if (paidOf(b) > 0 && !seen.acompte_ok) return 'acompte_ok';
+    if (d <= 7 && !seen.j7) return 'j7';
+    if (paidOf(b) <= 0 && advance > 0 && d > 2) {
+      if (!seen.acompte1) return seen.conf && now - seen.conf >= 48 * H ? 'acompte1' : null;
+      if (!seen.acompte2 && now - seen.acompte1 >= 5 * 24 * H) return 'acompte2';
+    }
+    return null;
+  }
+  if (back === 1 && !seen.retour) return 'retour';
+  return d === -1 && back > 1 && !seen.plus1 ? 'plus1' : null;
+}
+export const STEP_LABEL: Record<Step, string> = { acompte_ok: 'acompte reçu', acompte1: 'acompte pas encore reçu', acompte2: 'acompte toujours pas reçu', j7: 'préparer son arrivée', j1: 'il arrive demain', plus1: 'prendre des nouvelles', retour: 'retour demain' };
+
+export function stepText(b: Resa, s: Step, advance: number): string {
+  const l = msgLang(b.client_lang), n = fullName(b.client_name), car = b.cars?.name ?? '', cur = b.currency === 'DZD' ? 'DA' : '€', m = (x: number) => `${Math.round(x).toLocaleString('fr-FR')} ${cur}`;
+  const total = b.final_price ?? 0, paid = paidOf(b), rest = Math.max(0, total - paid), dep = b.client_price_per_day ? Math.min(total || Infinity, Math.round(b.client_price_per_day * advance)) : 0;
+  const notes = b.notes ?? '', fl = /(?:[Vv]ol|[Ff]light|[Vv]uelo|رحلة)\s*:?\s*([A-Z0-9]{2,3} ?\d{2,4})\b/.exec(notes)?.[1]?.trim() ?? '', hour = fl ? /(?:arriv[ée]e|arrival|llegada|الوصول)\s*:?\s*(\d{1,2}[:h]\d{2})/i.exec(notes)?.[1] ?? '' : '';
+  const line = notes.split('\n').find(x => /📍\s*(?:Prise|Pick-?up|Recogida|الاستلام)/i.test(x)) ?? '', air = /a[ée]roport|airport|aeropuerto|مطار/i.test(line), age = !air && !!line;
+  const where = { fr: air ? ' à l\'aéroport d\'Oran' : age ? ' à notre agence' : '', en: air ? ' at Oran airport' : age ? ' at our agency' : '', es: air ? ' en el aeropuerto de Orán' : age ? ' en nuestra agencia' : '', ar: air ? ' في مطار وهران' : age ? ' في وكالتنا' : '' }[l];
+  const S = longDay(b.start_date, l), E = longDay(b.end_date, l), c = car ? { fr: ` (${car})`, en: ` (${car})`, es: ` (${car})`, ar: ` (${car})` }[l] : '';
+  const hi = { fr: `Bonjour${n ? ` ${n}` : ''},`, en: `Hello${n ? ` ${n}` : ''},`, es: `Hola${n ? ` ${n}` : ''},`, ar: `السلام عليكم${n ? ` ${n}` : ''}،` }[l];
+  const due = rest > 0 && total > 0;
+  const T: Record<Step, Record<MsgLang, string>> = {
+    acompte_ok: {
+      fr: `nous avons bien reçu votre paiement de ${m(paid)}, merci 🙏 Votre voiture${c} est réservée à votre nom du ${S} au ${E}.${due ? `\nReste à régler à la remise des clés : ${m(rest)}.` : ''}\nNous revenons vers vous une semaine avant votre arrivée pour tout préparer.`,
+      en: `we have received your payment of ${m(paid)}, thank you 🙏 Your car${c} is reserved in your name from ${S} to ${E}.${due ? `\nLeft to pay when you get the keys: ${m(rest)}.` : ''}\nWe will contact you one week before your arrival to prepare everything.`,
+      es: `hemos recibido su pago de ${m(paid)}, gracias 🙏 Su coche${c} está reservado a su nombre del ${S} al ${E}.${due ? `\nPendiente al recoger las llaves: ${m(rest)}.` : ''}\nLe escribiremos una semana antes de su llegada para prepararlo todo.`,
+      ar: `وصلنا الدفع تاعك ${m(paid)}، شكراً 🙏 السيارة${c} محجوزة باسمك من ${S} إلى ${E}.${due ? `\nالباقي عند تسليم المفاتيح: ${m(rest)}.` : ''}\nنتواصلو معك أسبوع قبل الوصول باش نحضرو كلش.` },
+    acompte1: {
+      fr: `votre réservation${c} du ${S} au ${E} est bien enregistrée. Pour bloquer définitivement le véhicule, il reste l'acompte de ${advance} jours${dep ? ` (${m(dep)})` : ''}, déduit du total. Souhaitez-vous que nous vous renvoyions nos coordonnées bancaires ?`,
+      en: `your booking${c} from ${S} to ${E} is registered. To secure the vehicle, we only need the ${advance}-day deposit${dep ? ` (${m(dep)})` : ''}, deducted from the total. Would you like us to send our bank details again?`,
+      es: `su reserva${c} del ${S} al ${E} está registrada. Para bloquear el vehículo solo falta el anticipo de ${advance} días${dep ? ` (${m(dep)})` : ''}, descontado del total. ¿Desea que le enviemos de nuevo nuestros datos bancarios?`,
+      ar: `الحجز تاعك${c} من ${S} إلى ${E} مسجل. باش نحجزو السيارة نهائياً يبقى العربون تاع ${advance} أيام${dep ? ` (${m(dep)})` : ''}، يتنقص من المجموع. تحب نعاودو نبعثولك المعلومات البنكية؟` },
+    acompte2: {
+      fr: `nous préparons les arrivées du ${S} et nous n'avons pas encore reçu l'acompte pour votre réservation${c}. Est-elle toujours d'actualité pour vous ? Si vos dates ont changé, dites-le-nous simplement.`,
+      en: `we are preparing the arrivals of ${S} and have not received the deposit for your booking${c} yet. Is it still on for you? If your dates have changed, just let us know.`,
+      es: `estamos preparando las llegadas del ${S} y aún no hemos recibido el anticipo de su reserva${c}. ¿Sigue en pie? Si sus fechas han cambiado, díganoslo sin problema.`,
+      ar: `رانا نحضرو الوصول تاع ${S} ومازال ما وصلناش العربون على الحجز تاعك${c}. مازال يصلح لك؟ إذا تبدلو التواريخ، قولنا برك.` },
+    j7: {
+      fr: `votre arrivée approche : votre voiture${c} vous attend le ${S}${where}. ${fl ? `Nous avons noté le vol ${fl}${hour ? `, arrivée à ${hour}` : ''} : est-ce toujours bon ?` : 'Pouvez-vous nous donner votre numéro de vol et l\'heure d\'arrivée ?'} Nous suivons le vol, même en cas de retard.\nÀ prendre avec vous : passeport et permis de conduire.`,
+      en: `your arrival is coming up: your car${c} will be waiting for you on ${S}${where}. ${fl ? `We have flight ${fl}${hour ? `, arriving at ${hour}` : ''}: is that still correct?` : 'Could you send us your flight number and arrival time?'} We follow the flight, even if it is late.\nPlease bring your passport and driving licence.`,
+      es: `se acerca su llegada: su coche${c} le espera el ${S}${where}. ${fl ? `Tenemos anotado el vuelo ${fl}${hour ? `, llegada a las ${hour}` : ''}: ¿sigue siendo correcto?` : '¿Puede indicarnos su número de vuelo y la hora de llegada?'} Seguimos el vuelo, aunque se retrase.\nTraiga su pasaporte y su carné de conducir.`,
+      ar: `قرب الوصول تاعك: السيارة${c} تستناك يوم ${S}${where}. ${fl ? `سجلنا الرحلة ${fl}${hour ? `، الوصول ${hour}` : ''}: مازال صحيح؟` : 'ممكن تبعثلنا رقم الرحلة وساعة الوصول؟'} نتابعو الرحلة حتى لو تأخرت.\nجيب معاك الباسبور ورخصة السياقة.` },
+    j1: {
+      fr: `c'est demain ! Tout est prêt pour votre arrivée ${S}${where}${fl ? `, vol ${fl}${hour ? ` (${hour})` : ''}` : ''}.\n• Passeport et permis de conduire à portée de main${due ? `\n• Reste à régler à la remise des clés : ${m(rest)}` : ''}\n• Écrivez-nous ici dès que vous avez atterri\nBon voyage, et à demain.`,
+      en: `see you tomorrow! Everything is ready for your arrival on ${S}${where}${fl ? `, flight ${fl}${hour ? ` (${hour})` : ''}` : ''}.\n• Keep your passport and driving licence at hand${due ? `\n• Left to pay when you get the keys: ${m(rest)}` : ''}\n• Write to us here as soon as you land\nHave a good trip.`,
+      es: `¡nos vemos mañana! Todo está listo para su llegada el ${S}${where}${fl ? `, vuelo ${fl}${hour ? ` (${hour})` : ''}` : ''}.\n• Tenga a mano su pasaporte y su carné de conducir${due ? `\n• Pendiente al recoger las llaves: ${m(rest)}` : ''}\n• Escríbanos aquí en cuanto aterrice\nBuen viaje.`,
+      ar: `غدوة إن شاء الله! كلش واجد للوصول تاعك ${S}${where}${fl ? `، رحلة ${fl}${hour ? ` (${hour})` : ''}` : ''}.\n• خلي الباسبور ورخصة السياقة قدامك${due ? `\n• الباقي عند تسليم المفاتيح: ${m(rest)}` : ''}\n• اكتبلنا هنا غير توصل\nطريق السلامة.` },
+    plus1: {
+      fr: `tout se passe bien avec la voiture${c} ? Si vous avez la moindre question pendant votre séjour, écrivez-nous ici, nous sommes sur place. Bon séjour à Oran.`,
+      en: `is everything going well with the car${c}? If you have any question during your stay, write to us here, we are on site. Enjoy Oran.`,
+      es: `¿todo va bien con el coche${c}? Si tiene cualquier duda durante su estancia, escríbanos aquí, estamos en la ciudad. Disfrute de Orán.`,
+      ar: `كلش مليح مع السيارة${c}؟ إذا عندك أي سؤال، اكتبلنا هنا، رانا في وهران. إقامة طيبة.` },
+    retour: {
+      fr: `le retour de la voiture${c} est prévu demain, ${E}. À quelle heure vous arrange-t-il, et à quel endroit ? Pensez à vérifier que vous n'oubliez rien à bord.`,
+      en: `the car${c} is due back tomorrow, ${E}. What time and place suit you? Please check that you leave nothing inside.`,
+      es: `la devolución del coche${c} está prevista mañana, ${E}. ¿A qué hora y en qué lugar le viene bien? Compruebe que no se deja nada dentro.`,
+      ar: `إرجاع السيارة${c} غدوة، ${E}. وقتاش ووين يساعدك؟ شوف مليح باش ما تنسى والو فالداخل.` },
+  };
+  return `${hi} ${T[s][l]}`;
+}
+
+export const seenOf = (id: string): Promise<Seen> => kvJson<Seen>(KEY(id), {});
+export async function markStep(id: string, s: keyof Seen, at = Date.now()): Promise<void> { await kvSet(KEY(id), JSON.stringify({ ...await seenOf(id), [s]: at }), KEEP); }
+const COLS = 'id, car_id, client_name, client_phone, client_lang, start_date, end_date, status, final_price, paid_amount, payment_status, client_price_per_day, currency, notes, created_at, cars(name)';
+
+export interface ResaRelance { key: string; kind: 'resa'; chat: string; label: string; why: string; draft: string; ask?: boolean }
+/** Les messages de suivi à proposer aujourd'hui (appelé par relance-clients, qui les montre un par un). */
+export async function resaSuivis(today: string): Promise<ResaRelance[]> {
+  const { isDemoName, isFakePhone, waPhone } = await import('./relance-clients.js');
+  await loadRules().catch(() => {});
+  const { data, error } = await supabase.from('bookings').select(COLS).in('status', ['CONFIRMED', 'ACCEPTED', 'ACTIVE']).gte('end_date', today).order('start_date').limit(80);
+  if (error) throw new Error(error.message);
+  const out: ResaRelance[] = [];
+  for (const b of (data ?? []) as unknown as Resa[]) {
+    if (isFakePhone(b.client_phone) || isDemoName(b.client_name)) continue;
+    const seen = await seenOf(b.id);
+    if (!seen.conf) {
+      seen.conf = Date.now(); await markStep(b.id, 'conf', seen.conf);
+      if (b.created_at < START && paidOf(b) > 0) { seen.acompte_ok = seen.conf; await markStep(b.id, 'acompte_ok', seen.conf); }   // payé bien avant ce suivi : pas de « on vient de recevoir »
+    }
+    const adv = condFor(b.car_id).advance, s = nextStep(b, seen, today, Date.now(), adv); if (!s) continue;
+    const phone = waPhone(b.client_phone);
+    out.push({ key: `resa:${b.id}:${s}`, kind: 'resa', chat: phone ?? b.client_phone ?? '', ask: !phone, label: `${b.client_name} : ${STEP_LABEL[s]}`,
+      why: `${b.cars?.name ?? 'Voiture'}, du ${longDay(b.start_date)} au ${longDay(b.end_date)}.`, draft: stepText(b, s, adv) });
+  }
+  return out;
+}
+
+// ── 3. Demandes du site qui attendent la réponse de Kouider ─────────────────
+export function waitStep(b: Resa, seen: Seen, today: string, now: number): 'att1' | 'att2' | 'att3' | null {
+  if (!/^pending$/i.test(b.status) || day(b.start_date) < today) return null;
+  const h = (now - Date.parse(b.created_at)) / H;
+  return h >= 72 && !seen.att3 ? 'att3' : h >= 24 && h < 72 && !seen.att2 ? 'att2' : h >= 2 && h < 24 && !seen.att1 ? 'att1' : null;
+}
+/** On a déjà dit « oui » au client (voiture disponible, acompte, RIB) alors que le site affiche toujours « en attente ». */
+export const PROMISED = /acompte|coordonn[ée]es bancaires|\brib\b|virement|bank details|deposit|anticipo|(?:est|is|está) (?:bien )?(?:disponible|available|confirm)/i;
+export function waitText(b: Resa, promised: boolean, now: number): string {
+  const h = Math.round((now - Date.parse(b.created_at)) / H), since = h < 24 ? `${h} h` : `${Math.round(h / 24)} jour${h >= 36 ? 's' : ''}`, n = gap(b.end_date, b.start_date);
+  return `📋 Réservation à confirmer : ${b.client_name}\n${b.cars?.name ?? 'Voiture'}, du ${longDay(b.start_date)} au ${longDay(b.end_date)} (${n} jours), ${Math.round(b.final_price ?? 0)} ${b.currency === 'DZD' ? 'DA' : '€'}\n\n`
+    + (promised ? `Sur WhatsApp, on lui a déjà parlé de l'acompte ou dit que c'était bon, mais sa page de suivi affiche encore « en attente » depuis ${since}. Accepte-la pour qu'il reçoive sa confirmation et son bon.`
+      : `Il attend une réponse depuis ${since}. Dès que tu as vérifié la voiture, accepte ou refuse : le message pour lui est prêt.`);
+}
+export async function jobResaAttente(): Promise<string> {
+  const { isDemoName, isFakePhone } = await import('./relance-clients.js');
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Algiers' }), now = Date.now();
+  const { data, error } = await supabase.from('bookings').select(COLS).eq('status', 'PENDING').gte('start_date', today).limit(30);
+  if (error) throw new Error(error.message);
+  const log = await kvJson<Array<{ chat: string; at: number; dir: string; text: string }>>('wa:convlog', []);
+  let n = 0;
+  for (const b of (data ?? []) as unknown as Resa[]) {
+    if (isFakePhone(b.client_phone) || isDemoName(b.client_name)) continue;
+    const s = waitStep(b, await seenOf(b.id), today, now); if (!s) continue;
+    const tel = (b.client_phone ?? '').replace(/\D/g, '').slice(-9), t0 = Date.parse(b.created_at);
+    const promised = tel.length === 9 && log.some(m => m.dir === 'out' && m.at > t0 && m.chat.replace(/\D/g, '').endsWith(tel) && PROMISED.test(m.text));
+    await markStep(b.id, s);
+    await (await import('./conscience.js')).createDecision(waitText(b, promised, now), [
+      { label: '✅ Accepter', tool: 'site_admin', input: { action: 'accept', id: b.id } },
+      { label: '❌ Refuser', tool: 'site_admin', input: { action: 'reject', id: b.id } },
+      { label: '⏳ Je vérifie encore', say: 'D\'accord, je te le redemande plus tard.' },
+    ]);
+    n++;
+  }
+  return `${n} demande(s) rappelée(s)`;
+}
+
+/** « où en sont mes réservations ? » : chaque réservation à venir et ce qui reste à faire. */
+export async function suiviText(): Promise<string> {
+  await loadRules().catch(() => {});
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Algiers' });
+  const { data, error } = await supabase.from('bookings').select(COLS).in('status', ['PENDING', 'CONFIRMED', 'ACCEPTED', 'ACTIVE']).gte('end_date', today).order('start_date').limit(30);
+  if (error) return '❌ Réservations illisibles pour le moment.';
+  const l = (data ?? []) as unknown as Resa[]; if (!l.length) return 'Aucune réservation en cours ou à venir.';
+  const rows = await Promise.all(l.map(async b => {
+    const seen = await seenOf(b.id), cur = b.currency === 'DZD' ? 'DA' : '€', paid = paidOf(b), d = gap(b.start_date, today), total = Math.round(b.final_price ?? 0);
+    const todo = /pending/i.test(b.status) ? '🟠 à accepter ou refuser' : d <= 0 ? `🟢 en cours, retour ${longDay(b.end_date)}` : paid <= 0 && condFor(b.car_id).advance > 0 ? '🟡 acompte pas encore reçu' : `🟢 confirmée, ${Math.round(paid)} ${cur} reçus`;
+    const sent = (Object.keys(STEP_LABEL) as Step[]).filter(s => seen[s]).map(s => STEP_LABEL[s]);
+    return `**${b.client_name}**, ${b.cars?.name ?? 'voiture'}\n• Du ${longDay(b.start_date)} au ${longDay(b.end_date)}, ${total} ${cur}\n• ${todo}${d > 0 ? `, arrive dans ${d} jour${d > 1 ? 's' : ''}` : ''}${sent.length ? `\n• Messages déjà proposés : ${sent.join(', ')}` : ''}`;
+  }));
+  return `Tes réservations (${l.length}) :\n\n${rows.join('\n\n')}`;
+}

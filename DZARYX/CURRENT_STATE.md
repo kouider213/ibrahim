@@ -2,9 +2,13 @@
 
 > **CE FICHIER EST MIS À JOUR À CHAQUE FIN DE SESSION.**
 > Tout agent AI lit ce fichier EN PREMIER pour savoir où en est le projet.
-> Dernière mise à jour : **2027-01-01**.
+> Dernière mise à jour : **2027-01-02**.
 
 ---
+
+## ⚡ Session 2027-01-02 — Suivi des réservations et étude des jours
+
+Nouveau message de suivi : une étape dans `nextStep` + `stepText` (`resa-suivi.ts`, 4 langues). Étude : `etude-jour.ts`, tout est compté, ne jamais annoncer un jour gagnant sans `sure`. Une pub par jour, plus de jour de repos.
 
 ## ⚡ Session 2027-01-01 (5) — FORME « Mes outils » (v487)
 

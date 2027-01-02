@@ -88,6 +88,8 @@ const I: Array<[RegExp, string[]]> = [
   [/\b(meteo|temps (il )?(fait|fera)|pluie|pleuv\w*|chaud|froid|neige)\b/, ['get_weather', 'get_weather_alerts']],
   [/\b(vols?|avion|aeroport|billets?|valise|bagages?)\b/, ['travel', 'air_algerie_search', 'voyage', 'promos_air_algerie']],
   // Médias, pubs, site, PC
+  [/\b(suivi (de |des |d )?(mes |la |les )?(resas?|reservations?)|(ou|comment) en (sont|est) (mes|les|la|ma) (resas?|reservations?)|acomptes?|arrhes)\b/, ['suivi_resa']],
+  [/\b(quels? jours? (marche\w*|fonctionne\w*|on a le plus|j ai le plus|il y a le plus)|etude (des|de mes|de|du) (jours?|pubs?|tiktok)|quel public|(le plus|plus) de demandes?)\b/, ['equipe_tiktok']],
   [/\b(pubs?|publicite|videos?|tik ?tok|montage)\b/, ['video_studio', 'equipe_tiktok', 'publish_to_socials']],
   [/\b(site|visites?|visiteurs?|avis|faq|blog)\b/, ['site_admin', 'get_site_analytics', 'list_reviews']],
   [/\b(pc|ordi\w*|chrome|navigateur|onglet)\b/, ['cloud_pc', 'browser_task']],

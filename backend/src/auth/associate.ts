@@ -132,7 +132,7 @@ export const ASSOCIATE_TOOLS = new Set<string>([
   // Partenaires
   'partners',
   // WhatsApp / TikTok FIK (mêmes comptes que Kouider)
-  'send_whatsapp_to_client', 'whatsapp_web', 'relances', 'chances_clients',
+  'send_whatsapp_to_client', 'whatsapp_web', 'relances', 'suivi_resa', 'chances_clients',
   'video_studio', 'equipe_tiktok', 'watch_my_tiktok', 'publish_to_socials', 'run_tiktok_research',
   'analyze_competitors', 'radar_concurrence', 'commercial',
   'create_social_variants', 'generate_image', 'transform_image', 'search_images', 'add_text_overlay',

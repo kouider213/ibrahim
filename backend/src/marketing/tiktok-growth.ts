@@ -49,11 +49,9 @@ export interface Growth {
 // devient le seul jour repos (kv tt:dead-days), à la place de l'estimation « activité des abonnés ».
 const DAY_TEST = { from: '2026-12-02', until: '2026-12-08' };
 const DEAD_KEY = 'tt:dead-days';
+const EVERY_DAY: boolean = true;   // 02/01/2027 : l'étude de chaque jour (etude-jour.ts) remplace le « jour mort »
 const oranDay = (iso: string | Date) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Africa/Algiers' });
 export function inDayTest(now = new Date()): boolean { const d = oranDay(now); return d >= DAY_TEST.from && d <= DAY_TEST.until; }
-async function deadDays(): Promise<number[] | undefined> {
-  try { const r = JSON.parse((await kvGet(DEAD_KEY)) ?? 'null') as { days?: number[] } | null; return r?.days?.length ? r.days : undefined; } catch { return undefined; }
-}
 
 /** Après la semaine test : classement des jours avec les vrais résultats de nos pubs → jour mort (1 seul), message à Kouider une fois. */
 export async function computeDeadDay(force = false): Promise<string> {
@@ -140,7 +138,7 @@ export async function getGrowth(): Promise<Growth | null> {
   try {
     const r = await kvGet(KEY); if (!r) return null;
     const g = JSON.parse(r) as Growth;
-    g.testWeek = inDayTest(); g.deadDays = g.testWeek ? undefined : await deadDays();
+    g.testWeek = true; g.deadDays = undefined;   // 02/01/2027 Kouider : « une pub pour chaque jour » → aucun jour repos (le « jour mort » tenait à une seule pub)
     return g;
   } catch { return null; }
 }
@@ -355,6 +353,7 @@ export async function growthContext(): Promise<string> {
     (m => m.length ? `• Ce qui fait le plus de vues sur les réseaux en ce moment : ${m.slice(0, 3).map(mechText).join(' ; ')}. Reprends la mécanique, jamais le texte.` : '')(rankMechanics(seenOf(g))),
     ...(await pubResults().then(l => l.length ? [`• RÉSULTATS DE NOS DERNIÈRES PUBS (apprends-en : refais ce qui a marché, change ce qui a raté) :\n${l.slice(0, 8).map(x => `  - « ${x.title} » (angle ${x.angle ?? '?'}, hook « ${x.hook ?? '?'} », ${Math.round((x.duration ?? 0) / 1000)} s) : ${x.d7 ?? x.plays} vues${x.d7 ? ' en 7 j' : ' en 24 h'}, ${x.ratio} % de la médiane, ${x.saves} enregistr., ${x.shares} partages — leçon : ${x.lesson}`).join('\n')}`] : [], () => [])),
     await Promise.all([pubResults(), import('./pub-styles.js')]).then(([l, m]) => m.stylesText(l)).then(t => t ? `• NOS STYLES COMPARÉS (compté par le code) : ${t}` : '').catch(() => ''),
+    await pubResults().then(async l => (await import('./etude-jour.js')).etudeFacts(l)).catch(() => ''),
     await import('../integrations/conseiller.js').then(m => m.fikFacts()).then(f => f ? `• ${f} Dans la pub : l'âge minimum se dit tôt, et réponds à une de ces questions.` : '').catch(() => ''),
   ].filter(Boolean).join('\n');
 }
@@ -430,6 +429,7 @@ export async function teamTool(input: Record<string, unknown>): Promise<string> 
   const a = String(input['action'] ?? 'reunion');
   if (a === 'reunion') return weeklyMeeting(input['refresh'] !== false);
   if (a === 'actualiser') { const g = await refreshGrowth(); return typeof g === 'string' ? `❌ ${g}` : `✅ Stats TikTok mises à jour : ${g.followers} abonnés, ${g.videos.length} vidéos analysées, ${g.trends.length} vidéos tendance étudiées.`; }
+  if (a === 'etude') return (await import('./etude-jour.js')).etudeText();
   const g = await getGrowth();
   if (!g) return 'Pas encore de stats TikTok : dis « actualise les stats TikTok » (1-2 min).';
   if (a === 'semaine') {
@@ -468,7 +468,8 @@ export function sameAgeMedian(res: Array<{ plays: number }>): number | null {
 }
 /** 28/12 : « trop courte, allonge-la » pour 11 s, alors que notre meilleure location dure 11 s ; « mets ton numéro » alors que les pubs n'en donnent jamais. */
 export function badLesson(lesson: string, sec: number): boolean {
-  return (sec > 0 && sec <= 20 && /trop courte|(?:r)?allonge|plus longue|plus de temps/i.test(lesson)) || /(?:ton|le|un|leur) num[ée]ro|num[ée]ro de (?:t[ée]l|kouider)/i.test(lesson);
+  return (sec > 0 && sec <= 20 && /trop courte|(?:r)?allonge|plus longue|plus de temps/i.test(lesson)) || /(?:ton|le|un|leur) num[ée]ro|num[ée]ro de (?:t[ée]l|kouider)/i.test(lesson)
+    || /\b(?:dis|montre|affiche|ajoute|mets|indique|annonce|donne)[^.]{0,30}\b(?:prix|tarifs?|disponib\w*|dispos?)\b/i.test(lesson);   // 02/01/2027 : jamais de prix ni de « disponible » dans ses pubs
 }
 
 export async function jobPubFollowUp(): Promise<void> {
@@ -522,7 +523,7 @@ export async function jobPubFollowUp(): Promise<void> {
 Je garde cette leçon : l'équipe s'en sert pour la prochaine pub.` : ''), undefined, 'kouider', undefined, true, true).catch(() => {});
   }
   await kvSet(RESULTS, JSON.stringify(res.slice(0, 40)));
-  if (!inDayTest()) await computeDeadDay().then(m => m !== 'déjà fait' && console.log('[tt-pub] jour mort :', m)).catch(e => console.warn('[tt-pub] jour mort', e));
+  if (!EVERY_DAY && !inDayTest()) await computeDeadDay().then(m => m !== 'déjà fait' && console.log('[tt-pub] jour mort :', m)).catch(e => console.warn('[tt-pub] jour mort', e));
 }
 
 export async function jobWeeklyMeeting(): Promise<void> { await weeklyMeeting(true).catch(e => console.warn('[tt-growth] réunion', e)); }
