@@ -7,7 +7,8 @@ const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u
 export function waShowAsk(raw: string): 'un' | 'liste' | null {
   const t = norm(raw).replace(/^(?:(?:dis|hey|salut|salam|dzaryx|stp|bon|et|oui)[ ,]+)+/, '').replace(/[ ,]*(?:stp|s'il te plait|dzaryx|khouya)$/, '');
   const m = /^(?:(?:tu )?peux(?:[- ]tu)? )?(?:me )?(?:(?:re)?montre[rsz]?|monte|motre|lis|lit|lire|affiche|donne|fais voir|c'est quoi|il y a|y a|j'ai)(?:[- ]moi)? (?:(le|un|les|des|mes|quoi comme) )?(?:(dernier|derniers|nouveau|nouveaux) )?(messages?)(?: non lus?)?(?: (?:recus?|arrives?))?(?: (?:de|du|sur|dans|en))?(?: (?:mon|le))? what?s? ?app?$/.exec(t);
-  if (!m) return null;
+  // 02/01/2027 : « Dernier message whatsapp » tout court → parti au cerveau, qui a répondu à côté. Sans verbe, il faut « dernier / nouveau » ou un pluriel.
+  if (!m) { const b = /^(?:(?:le|les|des|mes) )?(?:(derniers?|nouveaux?) )?(messages?)(?: non lus?)?(?: (?:recus?|arrives?))?(?: (?:de|du|sur|dans|en))?(?: (?:mon|le))? what?s? ?app?$/.exec(t); return !b || (!b[1] && b[2] === 'message') ? null : b[2] === 'message' ? 'un' : 'liste'; }
   return m[3] === 'message' && !/^(les|des|mes)$/.test(m[1] ?? '') ? 'un' : 'liste';
 }
 

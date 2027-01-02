@@ -3,6 +3,7 @@
  * RÈGLE KOUIDER: uniquement Claude ou Groq. Gemini/OpenAI ne sont PLUS utilisés dans le routing.
  * Groq (rapide/simple + vision secours) → Claude (agentique/outils/vision principale).
  */
+import './json-safe.js';   // emoji coupé réparé avant chaque envoi
 import { ruleText } from './rental-rules.js';
 import { Dzaryx } from '../config/constants.js';
 import { CLAUDE_FAST, adaptRawRequest } from './anthropic-compat.js';

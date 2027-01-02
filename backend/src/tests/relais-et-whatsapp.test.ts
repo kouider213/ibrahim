@@ -4,7 +4,7 @@ import axios from 'axios';
 process.env['GEMINI_API_KEY'] ||= 'test'; process.env['NVIDIA_API_KEY'] ||= 'test'; process.env['DECIDE_OFF'] = '1';
 void (async () => {
   const { waShowAsk, lastOf } = await import('../integrations/wa-montre.js');
-  for (const [q, r] of [['Montre moi les message whatsapp', 'liste'], ['Montre moi le dernier message whatsapp', 'un'], ['lis-moi le dernier message WhatsApp stp', 'un'], ['j\'ai des nouveaux messages sur whatsapp ?', 'liste'], ['montre le message', null], ['montre moi le message whatsapp de Dak', null], ['envoie un message whatsapp', null], ['montre moi les messages tiktok', null], ['réponds au dernier message whatsapp', null]] as const) assert.equal(waShowAsk(q), r, q);
+  for (const [q, r] of [['Dernier message whatsapp', 'un'], ['le dernier message WhatsApp ?', 'un'], ['messages whatsapp', 'liste'], ['nouveaux messages whatsapp ?', 'liste'], ['message whatsapp', null], ['dernier message whatsapp de Dak', null], ['dernier message tiktok', null], ['Montre moi les message whatsapp', 'liste'], ['Montre moi le dernier message whatsapp', 'un'], ['lis-moi le dernier message WhatsApp stp', 'un'], ['j\'ai des nouveaux messages sur whatsapp ?', 'liste'], ['montre le message', null], ['montre moi le message whatsapp de Dak', null], ['envoie un message whatsapp', null], ['montre moi les messages tiktok', null], ['réponds au dernier message whatsapp', null]] as const) assert.equal(waShowAsk(q), r, q);
   assert.deepEqual(lastOf([{ me: false, text: 'a' }, { me: true, text: 'b' }, { me: false, text: 'c' }, { me: false, text: 'd' }]), { client: ['c', 'd'], ours: null });
   assert.deepEqual(lastOf([{ me: false, text: 'a' }, { me: true, text: 'b' }]), { client: ['a'], ours: 'b' });
 

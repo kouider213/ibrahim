@@ -1,3 +1,7 @@
+## 02/01/2027 (nuit, 2) — « Dernier message whatsapp » répondu à côté, et cerveaux de secours perdus pour un emoji (serveur seulement)
+- **« Dernier message whatsapp »** (sans « montre-moi ») : réponse directe avec le message du client et la réponse prête, comme la phrase complète (`wa-montre.ts`).
+- **Emoji coupé en deux** : il rendait la demande illisible pour NVIDIA et OpenRouter (erreur 400), donc deux secours de moins quand Gemini est saturé. Réparé au départ de chaque requête (`json-safe.ts`).
+
 ## 02/01/2027 (nuit) — Réponses clients prêtes : plus de trou, de doublon ni de « on avait une Clio dispo » (serveur seulement)
 - **Jamais de dispo annoncée** : « on avait une Clio 4 dispo », « on a plus de choix à partir du 15/01 » (français, anglais, espagnol) sont maintenant retirés comme les autres (`no-dispo.ts`).
 - **Liste des réponses prêtes nettoyée** : texte à trou refusé, un seul brouillon par client (« WhatsApp +33… » = « +33… »), rien de plus de 3 jours (`cleanDrafts`).

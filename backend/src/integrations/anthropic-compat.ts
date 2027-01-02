@@ -8,6 +8,7 @@
  * Plutôt que de retoucher les ~30 appels un par un, chaque requête passe par `compatFetch`, qui
  * réécrit le corps JSON juste avant l'envoi. Les appels gardent leur code, le modèle reçoit un corps valide.
  */
+import { wholeJson } from './json-safe.js';
 import Anthropic from '@anthropic-ai/sdk';
 import { env } from '../config/env.js';
 import { CLIENT_BASE } from './client-privacy.js';
@@ -414,7 +415,7 @@ export const compatFetch: typeof fetch = async (input, init) => {
       if (url.includes('count_tokens')) { delete body.fallbacks; betas.length = 0; }
       else parsed = body;
       mergeBetas(headers, betas);
-      init = { ...init, body: JSON.stringify(body), headers };
+      init = { ...init, body: JSON.stringify(body, wholeJson), headers };
     } catch { /* corps non JSON : envoyé tel quel */ }
   }
   // Mode gratuit : jamais Claude. count_tokens estimé, le reste sur la chaîne gratuite.
@@ -445,7 +446,7 @@ export const compatFetch: typeof fetch = async (input, init) => {
     const h = new Headers(init?.headers);
     const b = (h.get('anthropic-beta') ?? '').split(',').map(x => x.trim()).filter(x => x && x !== FALLBACK_BETA);
     if (b.length) h.set('anthropic-beta', b.join(',')); else h.delete('anthropic-beta');
-    init = { ...init, body: JSON.stringify(parsed), headers: h };
+    init = { ...init, body: JSON.stringify(parsed, wholeJson), headers: h };
   }
   const canRescue = !!parsed && !parsed.stream;
   // Claude déjà connu comme coupé : on ne perd pas de temps, on revérifie toutes les 10 min

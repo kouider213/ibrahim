@@ -18,6 +18,7 @@ import { ruleText } from './rental-rules.js';
 import { backgroundJob } from './bg-context.js';
 import { cleanModelText } from '../utils/clean-text.js';
 import axios from 'axios';
+import './json-safe.js';   // emoji coupé réparé avant chaque envoi
 import type Anthropic from '@anthropic-ai/sdk';
 import { Dzaryx } from '../config/constants.js';
 import { Dzaryx_TOOLS } from './tools.js';
